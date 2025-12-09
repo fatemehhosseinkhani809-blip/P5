@@ -1,0 +1,126 @@
+// Program.cs
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Linq;
+using Microsoft.EntityFrameworkCore;
+
+#nullable enable
+
+// مدل‌ها
+public class AppUser
+{
+    public int Id { get; set; }
+    [Required] public string Username { get; set; } = null!;
+    [Required] public string Password { get; set; } = null!; // در پروژه واقعی هش کنید
+    public string Role { get; set; } = "Staff"; // مثال: Admin, Staff
+}
+
+public class Category
+{
+    public int Id { get; set; }
+    [Required] public string Name { get; set; } = null!;
+    public string? Description { get; set; }
+}
+
+public class Product
+{
+    public int Id { get; set; }
+    [Required] public string Title { get; set; } = null!;
+    public string? Sku { get; set; }
+    public decimal Price { get; set; }
+    public int StockQuantity { get; set; }
+    public int? CategoryId { get; set; }
+    public Category? Category { get; set; }
+}
+
+public class Customer
+{
+    public int Id { get; set; }
+    [Required] public string FirstName { get; set; } = null!;
+    [Required] public string LastName { get; set; } = null!;
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
+}
+
+// DbContext
+public class StoreContext : DbContext
+{
+    public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<Customer> Customers => Set<Customer>();
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        => optionsBuilder.UseSqlite("Data Source=clothingstore.db");
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Product>()
+            .HasOne(p => p.Category)
+            .WithMany()
+            .HasForeignKey(p => p.CategoryId)
+            .OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+// برنامهٔ اصلی با منوی ساده
+class Program
+{
+    static void Main()
+    {
+        using (var db = new StoreContext())
+        {
+            db.Database.EnsureCreated();
+        }
+
+        while (true)
+        {
+            Console.WriteLine("\n=== Clothing Store Management (کنسول) ===");
+            Console.WriteLine("1. ثبت‌نام کاربر (User)");
+            Console.WriteLine("2. افزودن دسته‌بندی (Category)");
+            Console.WriteLine("3. افزودن کالا (Product)");
+            Console.WriteLine("4. افزودن مشتری (Customer)");
+            Console.WriteLine("5. مشاهده دسته‌بندی‌ها");
+            Console.WriteLine("6. مشاهده کالاها");
+            Console.WriteLine("7. مشاهده مشتریان");
+            Console.WriteLine("8. خروج");
+            Console.Write("انتخاب شما: ");
+
+            var key = Console.ReadLine();
+            switch (key)
+            {
+                case "1": CreateUser(); break;
+                case "2": CreateCategory(); break;
+                case "3": CreateProduct(); break;
+                case "4": CreateCustomer(); break;
+                case "5": ListCategories(); break;
+                case "6": ListProducts(); break;
+                case "7": ListCustomers(); break;
+                case "8": return;
+                default:
+                    Console.WriteLine("گزینهٔ معتبر وارد کنید.");
+                    break;
+            }
+        }
+    }
+
+    static void CreateUser()
+    {
+        Console.WriteLine("\n-- ثبت‌نام کاربر جدید --");
+        Console.Write("نام کاربری: ");
+        var username = Console.ReadLine() ?? "";
+        Console.Write("کلمه‌عبور: ");
+        var password = Console.ReadLine() ?? "";
+        Console.Write("نقش (Admin/Staff): ");
+        var role = Console.ReadLine();
+        if (string.IsNullOrWhiteSpace(role)) role = "Staff";
+
+        var user = new AppUser { Username = username, Password = password, Role = role };
+        using (var db = new StoreContext())
+        {
+            db.Users.Add(user);
+            db.SaveChanges();
+        }
+        Console.WriteLine($"کاربر با موفقیت ثبت شد. (Id: {user.Id})");
+    }
